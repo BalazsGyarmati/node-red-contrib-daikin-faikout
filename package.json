@@ -1,0 +1,53 @@
+{
+  "name": "@gybalazs/node-red-contrib-daikin-faikout",
+  "version": "0.1.0",
+  "description": "Daikin air-conditioner control & telemetry for Node-RED — native stock BRP069Bxx (HTTP) and Faikin/Faikout (MQTT/WebSocket) backends, headless canonical core nodes. Pairs with the node-red-dashboard-2-ac-control widgets, or use it with any dashboard or automation.",
+  "keywords": [
+    "node-red",
+    "daikin",
+    "faikin",
+    "faikout",
+    "brp069b",
+    "air-conditioner",
+    "hvac",
+    "climate",
+    "mqtt",
+    "home-automation"
+  ],
+  "license": "MIT",
+  "author": "Balazs Gyarmati <gyarmati.balazs@gyb.hu>",
+  "homepage": "https://github.com/BalazsGyarmati/node-red-contrib-daikin-faikout#readme",
+  "bugs": {
+    "url": "https://github.com/BalazsGyarmati/node-red-contrib-daikin-faikout/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BalazsGyarmati/node-red-contrib-daikin-faikout.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "vite build -c vite.runtime.config.mjs",
+    "release": "node scripts/release.mjs"
+  },
+  "node-red": {
+    "version": ">=3.0.0",
+    "nodes": {
+      "gyb-daikin-unit": "nodes/daikin-unit.js",
+      "gyb-daikin-ac": "nodes/daikin-ac.js",
+      "gyb-daikin-telemetry": "nodes/daikin-telemetry.js"
+    }
+  },
+  "files": [
+    "nodes",
+    "dist",
+    "examples"
+  ],
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "vite": "^5.2.0"
+  }
+}

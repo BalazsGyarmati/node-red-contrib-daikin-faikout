@@ -1,0 +1,114 @@
+[
+    {
+        "id": "dkfx_example_tab",
+        "type": "tab",
+        "label": "Daikin/Faikout mock",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "dkfx_cmt",
+        "type": "comment",
+        "z": "dkfx_example_tab",
+        "x": 180,
+        "y": 40,
+        "name": "Mock Daikin — no hardware needed",
+        "info": "A simulated unit runs inside the **daikin unit** config node (backend: Faikout, transport: mock).\n\n- Click the inject to send a canonical command.\n- The **daikin ac** node emits the full canonical state on output 1.\n- The **daikin telemetry** node emits live metrics (output 1 = canonical, output 2 = InfluxDB-ready).\n\nSwap the unit config to a real stock BRP (HTTP) or Faikout (MQTT) to go live.",
+        "wires": []
+    },
+    {
+        "id": "dkfx_unit",
+        "type": "gyb-daikin-unit",
+        "name": "Bedroom (mock)",
+        "backend": "faikout",
+        "transport": "mock",
+        "host": "",
+        "mqttHost": "",
+        "pollInterval": 5,
+        "fanSteps": 5,
+        "fanQuiet": true,
+        "targetHum": false,
+        "swingModes": "",
+        "modelIndoor": "",
+        "modelOutdoor": ""
+    },
+    {
+        "id": "dkfx_inj",
+        "type": "inject",
+        "z": "dkfx_example_tab",
+        "name": "Turn on · cool · 23°C",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "payload": "{\"power\":true,\"mode\":\"cool\",\"setpoint\":23}",
+        "payloadType": "json",
+        "x": 200,
+        "y": 120,
+        "wires": [
+            [
+                "dkfx_ac"
+            ]
+        ]
+    },
+    {
+        "id": "dkfx_ac",
+        "type": "gyb-daikin-ac",
+        "z": "dkfx_example_tab",
+        "name": "Bedroom",
+        "unit": "dkfx_unit",
+        "x": 430,
+        "y": 120,
+        "wires": [
+            [
+                "dkfx_state"
+            ],
+            []
+        ]
+    },
+    {
+        "id": "dkfx_state",
+        "type": "debug",
+        "z": "dkfx_example_tab",
+        "name": "canonical state",
+        "active": true,
+        "tosidebar": true,
+        "complete": "payload",
+        "x": 650,
+        "y": 120,
+        "wires": []
+    },
+    {
+        "id": "dkfx_tel",
+        "type": "gyb-daikin-telemetry",
+        "z": "dkfx_example_tab",
+        "name": "Bedroom telemetry",
+        "unit": "dkfx_unit",
+        "measurement": "daikin",
+        "metrics": null,
+        "x": 200,
+        "y": 200,
+        "wires": [
+            [
+                "dkfx_teldbg"
+            ],
+            []
+        ]
+    },
+    {
+        "id": "dkfx_teldbg",
+        "type": "debug",
+        "z": "dkfx_example_tab",
+        "name": "telemetry",
+        "active": true,
+        "tosidebar": true,
+        "complete": "payload",
+        "x": 430,
+        "y": 200,
+        "wires": []
+    }
+]

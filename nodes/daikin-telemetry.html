@@ -1,0 +1,121 @@
+<script type="text/javascript">
+  RED.nodes.registerType('gyb-daikin-telemetry', {
+    category: 'Daikin',
+    color: '#2dd4bf',
+    defaults: {
+      name: { value: '' },
+      unit: { type: 'gyb-daikin-unit', required: true },
+      metrics: { value: null },
+      measurement: { value: 'daikin' }
+    },
+    inputs: 1,
+    outputs: 2,
+    inputLabels: 'force emit',
+    outputLabels: ['canonical', 'influxdb'],
+    icon: 'font-awesome/fa-tachometer',
+    paletteLabel: 'daikin telemetry',
+    label: function () {
+      const unit = RED.nodes.node(this.unit)
+      return this.name || (unit ? unit.name + ' telemetry' : 'daikin telemetry')
+    },
+    oneditprepare: function () {
+      const selected = Array.isArray(this.metrics) ? this.metrics : null
+      const $list = $('#dk-metric-list')
+
+      $.getJSON('gyb-gyb-daikin/telemetry-metrics', (metrics) => {
+        const live = metrics.filter(m => !m.cumulative)
+        const counters = metrics.filter(m => m.cumulative)
+
+        const row = (m) => {
+          // default: instantaneous metrics on, cumulative counters off
+          const checked = selected ? selected.includes(m.key) : !m.cumulative
+          return $('<label>')
+            .css({ display: 'block', width: 'auto', marginBottom: '3px', fontWeight: 'normal' })
+            .append($('<input type="checkbox">')
+              .attr('data-key', m.key)
+              .prop('checked', checked)
+              .css({ width: 'auto', marginRight: '6px', verticalAlign: 'middle' }))
+            .append(document.createTextNode(`${m.label} (${m.unit})`))
+        }
+
+        $list.append($('<div>').css({ fontWeight: 'bold', marginBottom: '4px' }).text('Live values'))
+        live.forEach(m => $list.append(row(m)))
+        $list.append($('<div>').css({ fontWeight: 'bold', margin: '10px 0 4px' }).text('Counters / history (off by default)'))
+        counters.forEach(m => $list.append(row(m)))
+      })
+
+    },
+    oneditsave: function () {
+      const keys = []
+      $('#dk-metric-list input[type=checkbox]').each(function () {
+        if ($(this).prop('checked')) keys.push($(this).attr('data-key'))
+      })
+      this.metrics = keys
+    }
+  })
+</script>
+
+<script type="text/html" data-template-name="gyb-daikin-telemetry">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name" placeholder="Name">
+  </div>
+  <div class="form-row">
+    <label for="node-input-unit"><i class="fa fa-snowflake-o"></i> Unit</label>
+    <input type="text" id="node-input-unit">
+  </div>
+  <div class="form-row">
+    <label for="node-input-measurement"><i class="fa fa-database"></i> Measurement</label>
+    <input type="text" id="node-input-measurement" placeholder="daikin">
+  </div>
+  <div class="form-tips" style="margin-bottom:10px">
+    Both shapes are emitted on every change &mdash; <b>output&nbsp;1</b> canonical (for dashboards and
+    automations), <b>output&nbsp;2</b> InfluxDB-ready. Wire whichever you need; leaving one
+    unconnected costs nothing. <i>Measurement</i> only affects output&nbsp;2.
+  </div>
+  <div class="form-row" style="margin-bottom:0">
+    <label style="vertical-align:top"><i class="fa fa-list"></i> Metrics</label>
+    <div id="dk-metric-list" style="display:inline-block; width:70%; max-height:260px; overflow-y:auto;
+         border:1px solid var(--red-ui-form-input-border-color); border-radius:4px; padding:8px"></div>
+  </div>
+  <div class="form-tips" style="margin-top:10px">
+    Metrics this unit's backend cannot report are skipped automatically.<br>
+    <b>Counters are off by default</b> &mdash; they are cumulative, not live readings. Store them in a
+    time-series database and chart the history from there.
+  </div>
+</script>
+
+<script type="text/html" data-help-name="gyb-daikin-telemetry">
+  <p>Emits the canonical telemetry of one air conditioner whenever it changes. Works with no
+  dashboard at all &mdash; its primary target is a time-series database.</p>
+
+  <h3>Outputs</h3>
+  <p>Both shapes are emitted on every change, so nothing needs configuring &mdash; wire the one you
+  want, or both, or neither.</p>
+  <p><b>Output 1 &mdash; canonical.</b> For the <b>daikin telemetry</b> dashboard widget, other
+  dashboards, or automations. Carries <code>caps</code> so a consumer knows what this unit cannot
+  report and can hide those tiles:</p>
+  <pre>msg.payload = { roomTemp: 24.5, outdoorTemp: 31, powerW: 610, ...,
+                name: "Living room", backend: "faikout", online: true, caps: {...} }</pre>
+  <p><b>Output 2 &mdash; InfluxDB.</b> Wire straight into an <code>influxdb out</code> node. Fields
+  only &mdash; no meta, no caps:</p>
+  <pre>msg.measurement = "daikin"
+msg.payload = [ { ...fields }, { unit: "Living room", backend: "faikout" } ]</pre>
+
+  <h3>Metrics</h3>
+  <p>Every metric has a checkbox. <b>Live values</b> (room/outdoor temperature, humidity, compressor
+  Hz, power W, fan RPM, coolant and inlet temperature) are enabled by default.
+  <b>Counters</b> (lifetime and daily energy, runtime) are <b>disabled by default</b>: they are
+  cumulative, so they belong in a database, not on a live tile.</p>
+  <p>What a unit cannot report is skipped automatically &mdash; the stock Daikin adapter, for example,
+  provides <b>no instantaneous wattage</b> (only compressor Hz, runtime and cumulative kWh), while
+  Faikout provides all of it.</p>
+
+  <h3>Input</h3>
+  <p>Any message forces an immediate emit &mdash; useful to sample on a fixed schedule with an
+  <code>inject</code> node.</p>
+
+  <h3>Design</h3>
+  <p>Only instantaneous snapshots are emitted; history is never buffered here. Even "the value two
+  minutes ago" should come back out of the database.</p>
+</script>

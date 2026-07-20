@@ -1,0 +1,187 @@
+<script type="text/javascript">
+  RED.nodes.registerType('gyb-daikin-unit', {
+    category: 'config',
+    defaults: {
+      name: { value: '', required: true },
+      backend: { value: 'faikout' },
+      transport: { value: 'mqtt' },
+      host: { value: '' },
+      mqttHost: { value: '' },
+      pollInterval: { value: 15, validate: RED.validators.number() },
+      fanSteps: { value: 5, validate: RED.validators.number() },
+      fanQuiet: { value: true },
+      targetHum: { value: false },
+      swingModes: { value: '' },
+      modelIndoor: { value: '' },
+      modelOutdoor: { value: '' }
+    },
+    label: function () {
+      return this.name || 'daikin unit'
+    },
+    oneditprepare: function () {
+      const $backend = $('#node-config-input-backend')
+      const $transport = $('#node-config-input-transport')
+
+      // transport options depend on the backend
+      function refreshTransports () {
+        const backend = $backend.val()
+        const current = $transport.val()
+        const opts = backend === 'stock'
+          ? [['http', 'HTTP polling (managed)'], ['mock', 'Mock / simulator']]
+          : [['mqtt', 'MQTT (wire your own broker)'], ['ws', 'WebSocket (managed, push)'], ['mock', 'Mock / simulator']]
+
+        $transport.empty()
+        opts.forEach(([v, label]) => $transport.append($('<option>').val(v).text(label)))
+        $transport.val(opts.some(o => o[0] === current) ? current : opts[0][0])
+        refreshRows()
+      }
+
+      function refreshRows () {
+        const backend = $backend.val()
+        const transport = $transport.val()
+        const isMock = transport === 'mock'
+        const isMqtt = transport === 'mqtt'
+
+        $('.dk-row-host').toggle(!isMock && !isMqtt)
+        $('.dk-row-poll').toggle(transport === 'http' || isMock)
+        $('.dk-row-mqtt').toggle(isMqtt)
+        $('#dk-mqtt-hint').toggle(isMqtt)
+        $('#dk-stock-hint').toggle(backend === 'stock' && !isMock)
+        updateMqttHint()
+      }
+
+      function updateMqttHint () {
+        const h = ($('#node-config-input-mqttHost').val() || '<hostname>').trim() || '<hostname>'
+        $('#dk-topic-in').text('state/' + h + '/status')
+        $('#dk-topic-out').text('command/' + h + '/control')
+        $('#dk-topic-err').text('error/' + h + '/control')
+      }
+
+      $backend.on('change', refreshTransports)
+      $transport.on('change', refreshRows)
+      $('#node-config-input-mqttHost').on('input', updateMqttHint)
+
+      refreshTransports()
+      $transport.val(this.transport)
+      refreshRows()
+    }
+  })
+</script>
+
+<script type="text/html" data-template-name="gyb-daikin-unit">
+  <div class="form-row">
+    <label for="node-config-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-config-input-name" placeholder="e.g. Living room">
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-backend"><i class="fa fa-microchip"></i> Backend</label>
+    <select id="node-config-input-backend">
+      <option value="faikout">Faikout (ESP32 board)</option>
+      <option value="stock">Stock Daikin (BRP069Bxx)</option>
+    </select>
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-transport"><i class="fa fa-plug"></i> Transport</label>
+    <select id="node-config-input-transport"></select>
+  </div>
+
+  <div class="form-row dk-row-host">
+    <label for="node-config-input-host"><i class="fa fa-globe"></i> Host / IP</label>
+    <input type="text" id="node-config-input-host" placeholder="192.168.1.50">
+  </div>
+  <div class="form-row dk-row-poll">
+    <label for="node-config-input-pollInterval"><i class="fa fa-clock-o"></i> Interval (s)</label>
+    <input type="number" id="node-config-input-pollInterval" min="5" style="width:90px">
+  </div>
+
+  <div class="form-row dk-row-mqtt">
+    <label for="node-config-input-mqttHost"><i class="fa fa-tag"></i> Device hostname</label>
+    <input type="text" id="node-config-input-mqttHost" placeholder="e.g. KlimaEmelet">
+  </div>
+  <div class="form-tips" id="dk-mqtt-hint" style="margin-bottom:10px">
+    <b>MQTT wiring</b> — this node only encodes/decodes; connect your own broker nodes:
+    <ul style="margin:6px 0 0 14px">
+      <li><code>mqtt in</code> &rarr; <b>daikin ac</b> input, topic: <code id="dk-topic-in"></code></li>
+      <li><b>daikin ac</b> output&nbsp;2 &rarr; <code>mqtt out</code>, topic: <code id="dk-topic-out"></code></li>
+      <li>optional, for fault reporting: a second <code>mqtt in</code> on
+        <code id="dk-topic-err"></code> &rarr; the same <b>daikin ac</b> input</li>
+    </ul>
+    Enable <code>livestatus</code> on the Faikout device so it pushes on every change.
+  </div>
+  <div class="form-tips" id="dk-stock-hint" style="margin-bottom:10px">
+    The stock adapter has no push API, so it is polled. It reports <b>no instantaneous wattage</b> —
+    only compressor Hz, runtime and cumulative daily/monthly kWh.
+  </div>
+
+  <hr>
+  <div class="form-row">
+    <label for="node-config-input-fanSteps"><i class="fa fa-sliders"></i> Fan steps</label>
+    <input type="number" id="node-config-input-fanSteps" min="1" max="5" style="width:70px">
+    <label for="node-config-input-fanQuiet" style="width:auto;margin-left:12px">
+      <input type="checkbox" id="node-config-input-fanQuiet" style="width:auto;vertical-align:middle"> Quiet step
+    </label>
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-swingModes"><i class="fa fa-arrows"></i> Swing</label>
+    <select id="node-config-input-swingModes">
+      <option value="">Auto-detect / backend default</option>
+      <option value="both">Vertical + horizontal</option>
+      <option value="vertical">Vertical only</option>
+      <option value="horizontal">Horizontal only</option>
+      <option value="none">No swing</option>
+    </select>
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-targetHum" style="width:auto">
+      <input type="checkbox" id="node-config-input-targetHum" style="width:auto;vertical-align:middle">
+      Unit can humidify (Ururu Sarara) &mdash; show the target-humidity control
+    </label>
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-modelIndoor"><i class="fa fa-tag"></i> Indoor model</label>
+    <input type="text" id="node-config-input-modelIndoor" placeholder="optional, e.g. FTXM35R">
+  </div>
+  <div class="form-row">
+    <label for="node-config-input-modelOutdoor"><i class="fa fa-tag"></i> Outdoor model</label>
+    <input type="text" id="node-config-input-modelOutdoor" placeholder="optional, e.g. RXM35R">
+  </div>
+  <div class="form-tips">
+    Model numbers are informational for now. Capabilities are auto-detected from the device where
+    possible (Faikout reports exactly which features it has); the settings above override that.
+    The stock adapter does not expose its physical fan-step count &mdash; set it manually.
+    Target humidity is <b>stock-only</b>: no device API reports whether the unit can humidify, and
+    the Faikout firmware has no humidity control at all (its <code>hum</code> field is a sensor).
+  </div>
+</script>
+
+<script type="text/html" data-help-name="gyb-daikin-unit">
+  <p>Represents <b>one air conditioner</b>. This is the hub of the package: it owns the unit's
+  canonical state, resolves its capabilities and (for managed transports) talks to the device.</p>
+  <p>The <code>daikin ac</code> and <code>daikin telemetry</code> nodes both reference this config,
+  so the device is read once and shared &mdash; no duplicate connections.</p>
+
+  <h3>Backends</h3>
+  <ul>
+    <li><b>Faikout</b> &mdash; the 3rd-party ESP32 board. Reports far more than the stock adapter:
+      instantaneous power (W), fan RPM, coolant and inlet temperatures, lifetime energy counters.</li>
+    <li><b>Stock Daikin</b> (BRP069Bxx) &mdash; the factory WiFi adapter. Locally controllable over
+      HTTP, but it has no push API and reports no instantaneous wattage.</li>
+  </ul>
+
+  <h3>Transports</h3>
+  <ul>
+    <li><b>MQTT</b> (Faikout) &mdash; recommended. The device pushes on every change. This node only
+      encodes/decodes; you wire your own <code>mqtt in</code> / <code>mqtt out</code> nodes, so your
+      existing broker configuration is reused. The edit dialog shows the exact topics.</li>
+    <li><b>WebSocket</b> (Faikout) &mdash; managed, also push-based, no wiring needed.</li>
+    <li><b>HTTP polling</b> (stock) &mdash; managed. Polls on the configured interval and does an
+      immediate first read on start, so nothing is lost across a Node-RED restart.</li>
+    <li><b>Mock</b> &mdash; a simulated unit for testing. Runs the same code path as the real
+      transports.</li>
+  </ul>
+
+  <h3>State &amp; restarts</h3>
+  <p>State is kept in memory only. Nothing is persisted &mdash; the device is the source of truth and
+  everything is re-read immediately on start (MQTT status is retained, HTTP does an instant first
+  poll), so a Node-RED restart loses nothing.</p>
+</script>

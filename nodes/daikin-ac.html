@@ -1,0 +1,74 @@
+<script type="text/javascript">
+  RED.nodes.registerType('gyb-daikin-ac', {
+    category: 'Daikin',
+    color: '#2dd4bf',
+    defaults: {
+      name: { value: '' },
+      unit: { type: 'gyb-daikin-unit', required: true }
+    },
+    inputs: 1,
+    outputs: 2,
+    outputLabels: ['canonical state', 'device command (MQTT)'],
+    icon: 'font-awesome/fa-snowflake-o',
+    paletteLabel: 'daikin ac',
+    label: function () {
+      const unit = RED.nodes.node(this.unit)
+      return this.name || (unit && unit.name) || 'daikin ac'
+    }
+  })
+</script>
+
+<script type="text/html" data-template-name="gyb-daikin-ac">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name" placeholder="Name">
+  </div>
+  <div class="form-row">
+    <label for="node-input-unit"><i class="fa fa-snowflake-o"></i> Unit</label>
+    <input type="text" id="node-input-unit">
+  </div>
+  <div class="form-tips">
+    Output&nbsp;<b>1</b> emits the full canonical state on every change &mdash; wire it to a dashboard
+    widget, an automation, or a logger.<br>
+    Output&nbsp;<b>2</b> is only used when the unit's transport is <b>MQTT</b>: it emits the encoded
+    device command (and a status request on start). Wire it to your <code>mqtt out</code> node.
+  </div>
+</script>
+
+<script type="text/html" data-help-name="gyb-daikin-ac">
+  <p>Headless controller for one air conditioner. It speaks the <b>canonical schema</b>, so it works
+  with or without a dashboard &mdash; drive it from an automation, another UI, or our widgets.</p>
+
+  <h3>Input</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>A canonical command <b>delta</b> &mdash; only the keys you want to change:
+      <code>{ "setpoint": 22 }</code>, <code>{ "power": true, "mode": "cool" }</code>,
+      <code>{ "fan": 3, "swingV": true }</code>.<br>
+      Keys: <code>power</code> (bool), <code>mode</code>
+      (<code>auto|cool|heat|dry|fan</code>), <code>setpoint</code> (number, &deg;C),
+      <code>fan</code> (<code>auto</code> | 1..N | <code>quiet</code>), <code>swingV</code>,
+      <code>swingH</code>, <code>econo</code>, <code>powerful</code>, <code>streamer</code>,
+      <code>comfort</code>, <code>quiet</code>, <code>sensor</code>, <code>led</code>,
+      <code>demand</code>.
+    </dd>
+  </dl>
+  <p>In <b>MQTT</b> transport mode this input also accepts the raw device status coming from your
+  <code>mqtt in</code> node (topic <code>state/&lt;host&gt;/status</code>) &mdash; it is detected and
+  decoded automatically.</p>
+
+  <h3>Output 1 &mdash; canonical state</h3>
+  <p>The full state of the unit, emitted on every change: all control keys above, plus
+  <code>roomTemp</code>, <code>outdoorTemp</code> and the other telemetry, plus <code>online</code>,
+  <code>model</code>, <code>name</code>, <code>backend</code> and a <code>caps</code> object
+  describing what this unit actually supports.</p>
+
+  <h3>Output 2 &mdash; device command (MQTT only)</h3>
+  <p>The protocol-encoded command, ready for <code>mqtt out</code>
+  (<code>msg.topic = command/&lt;host&gt;/control</code>). With the managed transports (HTTP polling,
+  WebSocket, mock) the node talks to the device itself and this output stays silent.</p>
+
+  <h3>Notes</h3>
+  <p>Commands are applied optimistically for a snappy UI, then confirmed by the device. State lives
+  in memory only &mdash; the device is the source of truth and is re-read immediately on start.</p>
+</script>
