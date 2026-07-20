@@ -22,7 +22,7 @@
       const selected = Array.isArray(this.metrics) ? this.metrics : null
       const $list = $('#dk-metric-list')
 
-      $.getJSON('gyb-gyb-daikin/telemetry-metrics', (metrics) => {
+      $.getJSON('gyb-daikin/telemetry-metrics', (metrics) => {
         const live = metrics.filter(m => !m.cumulative)
         const counters = metrics.filter(m => m.cumulative)
 
