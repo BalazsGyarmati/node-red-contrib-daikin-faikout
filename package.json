@@ -1,6 +1,6 @@
 {
   "name": "@gybalazs/node-red-contrib-daikin-faikout",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Daikin air-conditioner control & telemetry for Node-RED — native stock BRP069Bxx (HTTP) and Faikin/Faikout (MQTT/WebSocket) backends, headless canonical core nodes. Pairs with the node-red-dashboard-2-ac-control widgets, or use it with any dashboard or automation.",
   "keywords": [
     "node-red",
